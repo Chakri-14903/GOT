@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './Section1.css'
 
 const HOUSES = [
@@ -107,18 +107,23 @@ const HouseCard = ({ house, index }) => {
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setTimeout(() => el.classList.add('visible'), index * 120)
+          const timer = setTimeout(() => el.classList.add('visible'), index * 120)
+          el.dataset.visibilityTimer = String(timer)
           obs.disconnect()
         }
       },
       { threshold: 0.15 }
     )
     obs.observe(el)
-    return () => obs.disconnect()
+    return () => {
+      obs.disconnect()
+      if (el.dataset.visibilityTimer) clearTimeout(Number(el.dataset.visibilityTimer))
+    }
   }, [index])
 
   // Sigil tilt on hover
   const handleMouseMove = (e) => {
+    if (!window.matchMedia('(hover: hover)').matches) return
     const rect = cardRef.current.getBoundingClientRect()
     const x = ((e.clientX - rect.left) / rect.width  - 0.5) * 14
     const y = ((e.clientY - rect.top)  / rect.height - 0.5) * 14
@@ -136,9 +141,15 @@ const HouseCard = ({ house, index }) => {
       ref={cardRef}
       className={`house-card house-card--${house.id}`}
       style={{ '--accent': house.accent, '--border': house.borderColor, background: house.bg }}
+      tabIndex="0"
+      role="button"
+      aria-expanded={hovered}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={handleMouseLeave}
       onMouseMove={handleMouseMove}
+      onClick={() => setHovered(current => !current)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
     >
       {/* Corner ornaments */}
       <span className="corner corner-tl" />
