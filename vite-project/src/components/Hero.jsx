@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import './Hero.css'
@@ -58,10 +58,6 @@ const CHAPTERS = [
 ]
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-const lerp = (a, b, t) => a + (b - a) * t
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-const invlerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1)
-
 // ─── Component ───────────────────────────────────────────────────────────────
 const Hero = () => {
   const containerRef  = useRef(null)
@@ -79,6 +75,7 @@ const Hero = () => {
 
   const [activeChapter, setActiveChapter] = useState(0)
   const [videoReady, setVideoReady]       = useState(false)
+  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight)
 
   // ─── Chapter transition ───────────────────────────────────────────────────
   const prevChapter = useRef(-1)
@@ -120,11 +117,18 @@ const Hero = () => {
 
   // ─── Setup ───────────────────────────────────────────────────────────────
   useEffect(() => {
+    const onResize = () => setViewportHeight(window.innerHeight)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  useEffect(() => {
     const video = videoRef.current
     if (!video) return
 
-    const onReady = () => setTimeout(() => setVideoReady(true), 1000)
-        video.addEventListener('loadedmetadata', onReady)
+    const onReady = () => setTimeout(() => setVideoReady(true), 300)
+    video.addEventListener('loadedmetadata', onReady)
+    video.addEventListener('canplay', onReady, { once: true })
     if (video.readyState >= 1) onReady()
 
     // Initial chapter text
@@ -134,7 +138,10 @@ const Hero = () => {
     if (bodyRef.current)     bodyRef.current.textContent     = ch0.body
     if (sigilRef.current)    sigilRef.current.textContent    = ch0.sigil
 
-    return () => video.removeEventListener('loadedmetadata', onReady)
+    return () => {
+      video.removeEventListener('loadedmetadata', onReady)
+      video.removeEventListener('canplay', onReady)
+    }
   }, [])
 
   // ─── GSAP ScrollTrigger ───────────────────────────────────────────────────
@@ -144,21 +151,22 @@ const Hero = () => {
     const video    = videoRef.current
     const duration = video.duration || 1
 
-    // Scroll distance = 5× viewport so we have plenty of room to scrub
-    const scrollHeight = window.innerHeight * 6
+    // Scroll distance scales with the viewport without forcing a fixed layout height.
+    const scrollHeight = viewportHeight * 6
 
     // Pin the sticky wrapper
-    const pinTrigger = ScrollTrigger.create({
-      trigger: containerRef.current,
-      start:   'top top',
-      end:     `+=${scrollHeight}`,
-      pin:     stickyRef.current,
-      pinSpacing: true,
-      anticipatePin: 1,
-    })
+    const context = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: containerRef.current,
+        start:   'top top',
+        end:     `+=${scrollHeight}`,
+        pin:     stickyRef.current,
+        pinSpacing: true,
+        anticipatePin: 1,
+      })
 
-    // Main scrub timeline — drives video time + rune bar
-    const scrubTl = gsap.timeline({
+      // Main scrub timeline — drives video time + rune bar
+      gsap.timeline({
       scrollTrigger: {
         trigger: containerRef.current,
         start:   'top top',
@@ -188,10 +196,10 @@ const Hero = () => {
           }
         },
       },
-    })
+      })
 
-    // Subtle overlay colour shift across scroll
-    gsap.to(overlayRef.current, {
+      // Subtle overlay colour shift across scroll
+      gsap.to(overlayRef.current, {
       background: 'linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.0) 55%)',
       scrollTrigger: {
         trigger: containerRef.current,
@@ -199,34 +207,30 @@ const Hero = () => {
         end: `+=${scrollHeight}`,
         scrub: 2,
       },
-    })
+      })
 
-    // Rune bar decorative tick animation
-    if (runeBarRef.current) {
-      const ticks = runeBarRef.current.querySelectorAll('.rune-tick')
-      gsap.fromTo(ticks,
+      // Rune bar decorative tick animation
+      if (runeBarRef.current) {
+        const ticks = runeBarRef.current.querySelectorAll('.rune-tick')
+        gsap.fromTo(ticks,
         { scaleY: 0, opacity: 0 },
         {
           scaleY: 1, opacity: 1, stagger: 0.06, duration: 0.6, ease: 'elastic.out(1,0.5)',
           scrollTrigger: { trigger: containerRef.current, start: 'top 80%' }
         }
+        )
+      }
+
+      // Entrance animation
+      gsap.fromTo(
+        [sigilRef.current, subtitleRef.current, titleRef.current, bodyRef.current],
+        { y: 50, opacity: 0 },
+        { y: 0, opacity: 1, duration: 1.1, ease: 'power3.out', stagger: 0.1, delay: 0.3 }
       )
-    }
+    }, containerRef)
 
-    // Entrance animation
-    gsap.fromTo(
-      [sigilRef.current, subtitleRef.current, titleRef.current, bodyRef.current],
-      { y: 50, opacity: 0 },
-      { y: 0, opacity: 1, duration: 1.1, ease: 'power3.out', stagger: 0.1, delay: 0.3 }
-    )
-
-    return () => {
-      scrubTl.kill()
-      pinTrigger.kill()
-      ScrollTrigger.getAll().forEach(t => t.kill())
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoReady])
+    return () => context.revert()
+  }, [videoReady, viewportHeight])
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
@@ -245,7 +249,7 @@ const Hero = () => {
       <div
         ref={containerRef}
         className="got-container"
-        style={{ height: `${window.innerHeight * 6 + window.innerHeight}px` }}
+        style={{ minHeight: `${viewportHeight * 7}px` }}
       >
         {/* ── Sticky viewport ── */}
         <div ref={stickyRef} className="got-sticky">
@@ -305,8 +309,8 @@ const Hero = () => {
             <h1 ref={titleRef} className="got-title" />
             <p ref={bodyRef} className="got-body" />
             <div className="got-cta-row">
-              <button className="got-cta-btn">Begin the Journey</button>
-              <button className="got-cta-ghost">Explore the Realm</button>
+              <button className="got-cta-btn" onClick={() => window.scrollTo({ top: viewportHeight * 2, behavior: 'smooth' })}>Begin the Journey</button>
+              <button className="got-cta-ghost" onClick={() => document.querySelector('.section1')?.scrollIntoView({ behavior: 'smooth' })}>Explore the Realm</button>
             </div>
           </div>
 

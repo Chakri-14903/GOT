@@ -141,6 +141,7 @@
     transform 0.8s cubic-bezier(0.22,1,0.36,1),
     border-color 0.4s ease,
     box-shadow 0.4s ease;
+  will-change: transform, opacity;
 }
 
 .house-card.visible {
@@ -455,6 +456,26 @@
     padding: 60px 20px 80px;
   }
   .house-card {
-    min-height: 340px;
+    min-height: 360px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .section1-header { margin-bottom: 48px; }
+  .section1-eyebrow { font-size: 9px; letter-spacing: 0.32em; }
+  .section1-title { font-size: clamp(36px, 12vw, 56px); }
+  .house-hover-content { padding: 32px 22px; }
+}
+
+@media (hover: none) {
+  .house-card:active {
+    border-color: var(--accent, #c9a84c);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-up,
+  .house-card {
+    opacity: 1;
+    transform: none;
   }
 }

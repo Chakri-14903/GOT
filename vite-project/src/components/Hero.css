@@ -48,6 +48,7 @@ body {
   height: 100vh;
   overflow: hidden;
   background: #000;
+  isolation: isolate;
 }
 
 /* ── Video ── */
@@ -58,6 +59,7 @@ body {
   height: 100%;
   object-fit: cover;
   object-position: center;
+  will-change: transform;
 }
 
 /* ── Vignette ── */
@@ -466,12 +468,37 @@ body {
 
 /* ── Responsive ── */
 @media (max-width: 768px) {
-  .got-content        { padding: 0 28px 80px; }
-  .got-nav            { padding: 20px 28px; }
+  .got-content        { padding: 0 28px max(64px, env(safe-area-inset-bottom)); }
+  .got-nav            { padding: max(18px, env(safe-area-inset-top)) 28px 18px; }
   .got-nav-links      { display: none; }
   .got-right-panel    { right: 20px; }
   .got-scroll-hint    { display: none; }
   .got-rune-bar       { left: 28px; right: 28px; }
   .got-corner         { display: none; }
-  .got-title          { font-size: 28px; }
+  .got-title          { font-size: clamp(28px, 9vw, 42px); max-width: 80%; }
+  .got-body           { max-width: min(480px, calc(100vw - 72px)); }
+  .got-cta-row        { flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .got-cta-btn,
+  .got-cta-ghost      { min-height: 46px; padding: 12px 20px; }
+  .got-right-panel    { transform: translateY(-45%); }
+}
+
+@media (max-width: 480px) {
+  .got-content        { padding-left: 20px; padding-right: 20px; }
+  .got-nav            { padding-left: 20px; padding-right: 20px; }
+  .got-nav-logo       { font-size: 11px; }
+  .got-subtitle       { font-size: 8px; letter-spacing: 0.3em; }
+  .got-body           { font-size: 15px; max-width: calc(100vw - 56px); }
+  .got-cta-row        { flex-direction: column; align-items: stretch; width: min(100%, 280px); }
+  .got-cta-btn,
+  .got-cta-ghost      { width: 100%; }
+  .got-right-panel    { right: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
